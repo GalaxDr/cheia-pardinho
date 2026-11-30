@@ -13,7 +13,7 @@ from . import nucleo as N
 
 GRUPO = "Hidrografia Pardinho"
 NOMES = {"regioes_homogeneas": "Regiões homogêneas", "contorno_bacia": "Contorno da sub-bacia", "drenagem": "Rios e arroios",
-         "trechos_revitalizar": "Trechos a revitalizar", "pontos_coleta": "Pontos de coleta", "estacoes_defesa_civil": "Estações da Defesa Civil", "foz": "Foz"}
+         "trechos_revitalizar": "Trechos a revitalizar", "pontos_coleta": "Pontos de coleta", "foz": "Foz"}
 CRS = QgsCoordinateReferenceSystem("EPSG:31982")
 
 
@@ -62,8 +62,8 @@ class Doca(QDockWidget):
             self.b = N.Bacia()
         finally:
             QApplication.restoreOverrideCursor()
-        self.sel = None; self.ponto = None; self.vivo = None; self.q = None
-        self.cam_cheia = None; self.cam_vivo = None; self.cam_esc = None
+        self.sel = None; self.ponto = None; self.q = None
+        self.cam_cheia = None; self.cam_esc = None
         self.lyr_area = self.lyr_caminho = self.lyr_ponto = None
         self.ferramenta = QgsMapToolEmitPoint(self.canvas)
         self.ferramenta.canvasClicked.connect(self.clique)
@@ -90,8 +90,6 @@ class Doca(QDockWidget):
         h = QHBoxLayout(); self.sl = QSlider(Qt.Horizontal); self.sl.setRange(0, 200); self.sl.setValue(0)
         self.sl.valueChanged.connect(self._mudou_nivel); h.addWidget(self.sl); self.lb_nivel = QLabel("0,0 m"); self.lb_nivel.setMinimumWidth(48); h.addWidget(self.lb_nivel); l.addLayout(h)
         self.lb_cheia = QLabel("Arraste para subir o nível do rio."); self.lb_cheia.setWordWrap(True); l.addWidget(self.lb_cheia)
-        self.bt_vivo = QPushButton("Usar o nível atual da Defesa Civil"); self.bt_vivo.clicked.connect(self.nivel_vivo); l.addWidget(self.bt_vivo)
-        self.lb_vivo = QLabel(""); self.lb_vivo.setWordWrap(True); l.addWidget(self.lb_vivo)
         v.addWidget(g)
 
         g = QGroupBox("Chuva e escoamento"); l = QGridLayout(g)
@@ -221,7 +219,6 @@ class Doca(QDockWidget):
 
     # ---------------------------------------------------------------- cheia
     def _mudou_nivel(self, v):
-        self.vivo = None; self.lb_vivo.setText("")
         self.lb_nivel.setText(f"{fmt(v / 10, 1)} m"); self.timer.start(120)
 
     def _ref(self):
@@ -229,9 +226,6 @@ class Doca(QDockWidget):
 
     def atualizar_cheia(self):
         ref = self._ref()
-        if self.vivo is not None:
-            return self._mostrar_vivo()
-        self._remover(self.cam_vivo); self.cam_vivo = None
         nivel = self.sl.value() / 10
         if nivel <= 0:
             self._remover(self.cam_cheia); self.cam_cheia = None
@@ -251,59 +245,6 @@ class Doca(QDockWidget):
         a = self.b.area_cheia(nivel, ref)
         self.lb_cheia.setText(f"<b>{fmt(a, 1)} km²</b> alagados fora do leito ({fmt(a / self.b.area_bacia * 100, 1)}% da sub-bacia). "
                               "O terreno tem precisão vertical de alguns metros: abaixo de 1 a 2 m o resultado é indicativo.")
-
-    def nivel_vivo(self):
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        try:
-            est = N.estacoes_defesa_civil()
-        except Exception as e:
-            QApplication.restoreOverrideCursor()
-            self.lb_vivo.setText(f"Não consegui consultar a Defesa Civil: {e}"); return
-        QApplication.restoreOverrideCursor()
-        if not est:
-            self.lb_vivo.setText("As estações de Sinimbu e Santa Cruz do Sul não informaram nível do rio agora."); return
-        tr = QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:4326"), CRS, QgsProject.instance())
-        pares = []
-        for e in est:
-            p = tr.transform(QgsPointXY(e["lon"], e["lat"])); rc = self.b.celula(p.x(), p.y())
-            t = self.b.tt_perto(rc[0] * self.b.W + rc[1]) if rc else None
-            if t is not None: pares.append((t, e["subida"])); e["tt"] = t
-        self.vivo = (est, pares)
-        self._remover(getattr(self, "lyr_est", None))
-        le = QgsVectorLayer("Point?crs=EPSG:4326&field=estacao:string&field=nivel_m:double&field=acima_normal_m:double&field=leitura:string", "Estações da Defesa Civil (agora)", "memory")
-        for e in est:
-            f = QgsFeature(le.fields()); f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(e["lon"], e["lat"])))
-            f["estacao"] = f"{e['cidade']} · {fmt(e['nivel'], 2)} m"; f["nivel_m"] = e["nivel"]; f["acima_normal_m"] = e["subida"]; f["leitura"] = str(e.get("hora") or "")
-            le.dataProvider().addFeature(f)
-        le.updateExtents()
-        le.renderer().setSymbol(QgsMarkerSymbol.createSimple({"name": "square", "color": "105,168,47,255", "outline_color": "30,30,30,255", "size": "3.6"}))
-        from qgis.core import QgsPalLayerSettings, QgsVectorLayerSimpleLabeling, QgsTextFormat, QgsTextBufferSettings
-        pls = QgsPalLayerSettings(); pls.fieldName = "estacao"; pls.enabled = True
-        tf = QgsTextFormat(); tf.setSize(9); bf = QgsTextBufferSettings(); bf.setEnabled(True); bf.setSize(1); bf.setColor(QColor("white")); tf.setBuffer(bf); pls.setFormat(tf)
-        le.setLabeling(QgsVectorLayerSimpleLabeling(pls)); le.setLabelsEnabled(True)
-        self.lyr_est = self._add(le)
-        self.cb_ref.blockSignals(True); self.cb_ref.setCurrentIndex(0); self.cb_ref.blockSignals(False)
-        self._mostrar_vivo()
-
-    def _mostrar_vivo(self):
-        est, pares = self.vivo
-        self._remover(self.cam_cheia); self.cam_cheia = None; self._remover(self.cam_vivo); self.cam_vivo = None
-        txt = " · ".join(f"<b>{e['cidade']}</b>: {fmt(e['nivel'], 2)} m na régua, {fmt(e['subida'], 2)} m acima do normal ({fmt(e['normal'], 2)} m)" for e in est)
-        if pares and max(p[1] for p in pares) > 0:
-            nivel = self.b.nivel_interpolado(pares); prof = self.b.profundidade(nivel, "rios")
-            fonte = self.b.salvar_tif(prof, "cheia_vivo")
-            lyr = QgsRasterLayer(fonte, "Cheia com o nível atual (Defesa Civil)")
-            mx = max(float(np.nanmax(prof)) if np.isfinite(prof).any() else 0.1, 0.1)
-            sh = QgsColorRampShader(0, mx); sh.setColorRampType(QgsColorRampShader.Interpolated)
-            sh.setColorRampItemList([QgsColorRampShader.ColorRampItem(0, QColor(198, 230, 255), "raso"), QgsColorRampShader.ColorRampItem(mx, QColor(11, 47, 128), f"{fmt(mx, 1)} m")])
-            rs = QgsRasterShader(); rs.setRasterShaderFunction(sh); r = QgsSingleBandPseudoColorRenderer(lyr.dataProvider(), 1, rs); r.setOpacity(0.85); lyr.setRenderer(r)
-            self.cam_vivo = self._add(lyr, "cheia")
-            leito = self.b.canal == 2; a = (np.isfinite(prof) & ~leito).sum() * N.PX_KM2
-            txt += f"<br><b>{fmt(a, 1)} km²</b> alagados fora do leito. Entre as estações o nível é interpolado ao longo do rio; o normal é o menor nível dos últimos 30 dias."
-        else:
-            txt += "<br>O rio está no nível normal: nada alagado fora do leito."
-        self.lb_vivo.setText(txt); self.lb_cheia.setText("Mostrando o nível atual. Mexa no controle para voltar ao modo manual.")
-        self.canvas.refresh()
 
     # ---------------------------------------------------------------- chuva
     def recalcular(self, *a):

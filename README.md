@@ -35,5 +35,5 @@ Por padrão o mapa mostra a cheia a partir do nível medido nas estações de Si
 
 ## QGIS
 
-- `qgis/hidrografia_pardinho/`: plugin do QGIS com a versão dinâmica (área de contribuição, caminho até a foz, nível de cheia, hidrograma, nível ao vivo da Defesa Civil). Para instalar, compacte a pasta em .zip e use Complementos > Instalar a partir de ZIP.
+- `qgis/hidrografia_pardinho/`: plugin do QGIS com a versão dinâmica (área de contribuição, caminho até a foz, nível de cheia e hidrograma). Para instalar, compacte a pasta em .zip e use Complementos > Instalar a partir de ZIP.
 - `scripts/exportar_qgis.py`: exporta GeoTIFF + GeoPackage com estilos.

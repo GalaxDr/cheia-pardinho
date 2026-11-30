@@ -4,7 +4,7 @@
 Grade de 30 m em SIRGAS 2000 / UTM 22S (EPSG:31982). Os dados vem da pasta "dados" do plugin,
 gerados a partir do mesmo terreno do simulador Cheia do Pardinho.
 """
-import os, json, math, tempfile, datetime, urllib.request
+import os, tempfile, datetime
 import numpy as np
 from osgeo import gdal
 
@@ -20,44 +20,6 @@ CN = {1: [30, 55, 70, 77], 2: [36, 60, 73, 79], 3: [39, 61, 74, 80], 4: [49, 69,
 CN_CONS = {5: [55, 69, 78, 82], 6: [62, 71, 78, 81]}
 CN_PASTO = [39, 61, 74, 80]
 
-DC_URL = "https://redehidrometeorologica.defesacivil.rs.gov.br/graphql"
-Q_TAGS = """query Tags_data {
-  tags_data(clients: ["casa-militar-defesa-civil-rs"]) {
-    qualle_meteorologia {
-      codigo
-      name { prefix general local }
-      show
-      timestamp
-      position { bacia latitude longitude regiao altitude filtros { outros { crepdec { nome { value } codigo { value } } } } }
-      data {
-        rio { rio_alarmes { inundacao { ativo { value } status { value } } } rio_nome { value } rio_nivel { value } rio_nivel_tendencia { value } rio_area_drenagem { value } homologacao { relacao { valido { value } } } }
-        chuva { acumulado { min005 { value } h001 { value } h003 { value } h006 { value } h012 { value } h024 { value } h048 { value } h168 { value } } homologacao { relacao { valido { value } } } }
-        pressaoatmos { atual { value } historico { diaanterior { media { value } } diaatual { media { value } } } tendencia { value } homologacao { relacao { valido { value } } } }
-        senstermica { atual { value } historico { diaatual { media { value } } diaanterior { media { value } } } tendencia { value } homologacao { relacao { valido { value } } } }
-        radiacaosolar { atual { value } homologacao { relacao { valido { value } } } }
-        temperatura { atual { value } historico { diaanterior { media { value } } diaatual { media { value } maxima { value } minima { value } } } tendencia { value } homologacao { relacao { valido { value } } } }
-        umidade { atual { value } historico { diaanterior { media { value } } diaatual { media { value } } } tendencia { value } homologacao { relacao { valido { value } } } }
-        vento { direcao { value } velocidade_maxima { value } velocidade_media { value } homologacao { relacao { valido { value } } } }
-      }
-      type
-      filter { relacao { tem_chuva_acumulada tem_nivel_do_rio tem_pressao_atmosferica tem_sensacao_termica tem_umidade tem_vazao_do_rio tem_vento } }
-      resource { estacao { estado { manutencao { value } } } }
-    }
-    proximaAtualizacaoEm
-  }
-}"""
-Q_HIST = """query Historic($stationCode: String!, $startDate: String!, $endDate: String!, $interval: QueryInterval) {
-  historic(
-    system: Qualle_Hidrometeorologia
-    client: "casa-militar-defesa-civil-rs"
-    stationCode: $stationCode
-    startDate: $startDate
-    endDate: $endDate
-    interval: $interval
-    opts: { ordenacao: ASC }
-  )
-}"""
-ALVOS = [("sinimbu", "Sinimbu", -29.5361, -52.5233), ("santa cruz do sul", "Santa Cruz do Sul", -29.7178, -52.4258)]
 
 
 def _ler(nome):
@@ -166,27 +128,6 @@ class Bacia:
         ok = self.mask & (self.hand[ref] > -9000) & (n10 > 0) & (h10 <= n10)
         return np.where(ok, np.asarray(nivel_px) - h, np.nan).astype(np.float32)
 
-    def nivel_interpolado(self, estacoes):
-        """estacoes: [(tt_decimos, subida_m)] -> nivel por celula interpolado ao longo do tempo ate a foz."""
-        est = sorted(estacoes, key=lambda e: -e[0])
-        if not est: return None
-        if len(est) == 1: return np.full((self.H, self.W), est[0][1], np.float32)
-        (ta, ra), (tb, rb) = est[0], est[-1]
-        t = self.tt.astype(np.float32)
-        f = np.clip((t - tb) / max(ta - tb, 1e-6), 0, 1)
-        return (rb + (ra - rb) * f).astype(np.float32)
-
-    def tt_perto(self, i, raio=15):
-        r0, c0 = divmod(int(i), self.W); best, bd = None, 1e18
-        for a in range(-raio, raio + 1):
-            for b in range(-raio, raio + 1):
-                r, c = r0 + a, c0 + b
-                if 0 <= r < self.H and 0 <= c < self.W and self.chega[r, c]:
-                    d = a * a + b * b - self.acc[r, c] * 20   # prefere o canal
-                    if d < bd: bd, best = d, (r, c)
-        return int(self.tt[best]) if best else None
-
-    # ---------- chuva e escoamento
     def escoamento(self, chuva_mm, umidade=2, conserv=False, mata=False, pasto=False):
         """Lamina escoada (mm) por celula, metodo SCS Curva-Numero."""
         cn = np.zeros((self.H, self.W), np.float32)
@@ -232,76 +173,3 @@ class Bacia:
         b = ds.GetRasterBand(1); b.SetNoDataValue(float(nodata) if not np.isnan(nodata) else float("nan"))
         b.WriteArray(np.where(np.isfinite(arr), arr, nodata).astype(np.float32)); ds = None
         return p
-
-
-# ---------- Defesa Civil RS (consulta direta: no QGIS nao ha bloqueio de CORS)
-def _post(body, timeout=30):
-    # dentro do QGIS usa a rede do proprio QGIS (respeita proxy e certificados configurados)
-    try:
-        from qgis.core import QgsBlockingNetworkRequest
-        from qgis.PyQt.QtNetwork import QNetworkRequest
-        from qgis.PyQt.QtCore import QUrl, QByteArray
-        rq = QNetworkRequest(QUrl(DC_URL)); rq.setHeader(QNetworkRequest.ContentTypeHeader, "application/json")
-        br = QgsBlockingNetworkRequest()
-        if br.post(rq, QByteArray(json.dumps(body).encode())) != QgsBlockingNetworkRequest.NoError:
-            raise RuntimeError(br.errorMessage())
-        j = json.loads(bytes(br.reply().content()).decode())
-        if j.get("errors"): raise RuntimeError(j["errors"][0].get("message", "erro da API"))
-        return j["data"]
-    except ImportError:
-        pass
-    req = urllib.request.Request(DC_URL, data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "User-Agent": "QGIS hidrografia-pardinho"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        j = json.loads(r.read().decode())
-    if j.get("errors"): raise RuntimeError(j["errors"][0].get("message", "erro da API"))
-    return j["data"]
-
-
-def _sem(t):
-    import unicodedata
-    return "".join(ch for ch in unicodedata.normalize("NFD", str(t or "")) if unicodedata.category(ch) != "Mn").lower()
-
-
-def _v(o):
-    try:
-        return float(o["value"]) if o and o.get("value") is not None else None
-    except (TypeError, ValueError):
-        return None
-
-
-def _dt(d):
-    b = d - datetime.timedelta(hours=3)  # horario de Brasilia
-    return b.strftime("%Y-%m-%d %H:%M:00")
-
-
-def estacoes_defesa_civil(post=_post):
-    """Sinimbu e Santa Cruz do Sul: nivel atual e menor nivel dos ultimos 30 dias."""
-    lst = post({"query": Q_TAGS})["tags_data"]["qualle_meteorologia"]
-    def dist(a, b, c, d):
-        x = (d - b) * math.pi / 180 * math.cos((a + c) / 2 * math.pi / 180); y = (c - a) * math.pi / 180
-        return 6371 * math.hypot(x, y)
-    out = []
-    for chave, cidade, la, lo in ALVOS:
-        cands = []
-        for e in lst:
-            pos = e.get("position") or {}
-            try: lat, lon = float(pos.get("latitude")), float(pos.get("longitude"))
-            except (TypeError, ValueError): continue
-            nome = _sem(" ".join(str(x) for x in [(e.get("name") or {}).get("prefix"), (e.get("name") or {}).get("general"), (e.get("name") or {}).get("local")]))
-            if "venancio" in nome: continue
-            rio = bool(((e.get("filter") or {}).get("relacao") or {}).get("tem_nivel_do_rio"))
-            dk = dist(la, lo, lat, lon)
-            if chave in nome or dk <= 15: cands.append((not rio, chave not in nome, dk, e, lat, lon))
-        if not cands: continue
-        cands.sort(key=lambda t: t[:3]); e, lat, lon = cands[0][3], cands[0][4], cands[0][5]
-        rio = ((e.get("data") or {}).get("rio") or {})
-        nivel = _v(rio.get("rio_nivel"))
-        if nivel is None: continue
-        agora = datetime.datetime.utcnow()
-        h = post({"query": Q_HIST, "variables": {"stationCode": e["codigo"], "startDate": _dt(agora - datetime.timedelta(days=30)), "endDate": _dt(agora), "interval": "HOUR_1"}})
-        itens = ((h.get("historic") or {}).get("items")) or []
-        nv = [float(x["rio_nivel"]) for x in itens if x.get("rio_nivel") is not None]
-        base = min(nv) if nv else nivel
-        out.append({"cidade": cidade, "codigo": e["codigo"], "nome": (e.get("name") or {}).get("general") or cidade, "lat": lat, "lon": lon,
-                    "nivel": nivel, "normal": base, "subida": max(0.0, nivel - base), "hora": e.get("timestamp")})
-    return out
