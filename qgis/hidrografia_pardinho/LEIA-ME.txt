@@ -7,7 +7,8 @@ Aparece um botao verde na barra de ferramentas (e no menu Complementos > Hidrogr
 Nao precisa de internet nem de bibliotecas extras.
 
 USAR
-1. Camadas: "Carregar drenagem, contorno, regioes e pontos" traz as camadas de referencia.
+1. Camadas: "Carregar rios, arroios e contorno da sub-bacia" traz a rede de drenagem calculada,
+   o contorno e a foz.
 2. Seguir a agua: "Escolher ponto no mapa" e clique perto de um rio ou arroio.
    Aparecem a area que escoa para o ponto (amarelo), o caminho ate a foz (vermelho),
    a area, a distancia e o tempo ate a foz, o uso do solo da area e quanto ela pesa no pico da foz.

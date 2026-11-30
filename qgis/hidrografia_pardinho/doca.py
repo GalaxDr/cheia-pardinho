@@ -108,7 +108,7 @@ class Doca(QDockWidget):
         v.addWidget(g)
 
         g = QGroupBox("Camadas"); l = QVBoxLayout(g)
-        bb = QPushButton("Carregar drenagem, contorno, regiões e pontos"); bb.clicked.connect(self.carregar_base); l.addWidget(bb)
+        bb = QPushButton("Carregar rios, arroios e contorno da sub-bacia"); bb.clicked.connect(self.carregar_base); l.addWidget(bb)
         l.addWidget(self._hint("Sistema de referência dos dados: SIRGAS 2000 / UTM 22S (EPSG:31982), grade de 30 m. Os valores servem para comparar lugares e cenários; para vazões absolutas é preciso calibrar com medições."))
         v.addWidget(g); v.addStretch(1)
 
@@ -140,7 +140,7 @@ class Doca(QDockWidget):
 
     def carregar_base(self):
         gp = os.path.join(N.PASTA, "camadas_base.gpkg")
-        for nome in ["regioes_homogeneas", "contorno_bacia", "drenagem", "trechos_revitalizar", "pontos_coleta", "foz"][::-1]:
+        for nome in ["contorno_bacia", "drenagem", "foz"][::-1]:
             lyr = QgsVectorLayer(f"{gp}|layername={nome}", NOMES[nome], "ogr")
             if lyr.isValid(): self._add(lyr, "cheia")
         self._zoom_bacia()
