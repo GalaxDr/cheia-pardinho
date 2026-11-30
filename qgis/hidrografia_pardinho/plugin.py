@@ -25,6 +25,6 @@ class HidrografiaPardinho:
 
     def unload(self):
         if self.doca is not None:
-            self.doca.bt_ponto.setChecked(False)
+            self.doca.encerrar()
             self.iface.removeDockWidget(self.doca); self.doca.deleteLater(); self.doca = None
         self.iface.removePluginMenu("Hidrografia Pardinho", self.acao); self.iface.removeToolBarIcon(self.acao); self.acao = None

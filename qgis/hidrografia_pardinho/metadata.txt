@@ -1,9 +1,9 @@
 [general]
 name=Hidrografia Pardinho
 qgisMinimumVersion=3.16
-description=Dinâmica da água na sub-bacia do Alto-Médio Pardinho: área de contribuição, caminho até a foz, nível de cheia, escoamento e hidrograma.
-about=Versão para o QGIS do simulador Cheia do Pardinho (Programa MUDA – UNISC). Clique num curso d'água para ver a área que escoa para ele e o caminho até a foz; suba o nível do rio e veja a mancha de cheia; mude a chuva, a umidade do solo e as práticas de conservação e veja o hidrograma na foz e no ponto escolhido. Funciona sem internet e usa só numpy e GDAL, que já vêm com o QGIS.
-version=1.0
+description=Dinâmica da água na sub-bacia do Alto-Médio Pardinho: direção do escoamento animada, área de contribuição, caminho até a foz, nível de cheia, escoamento e hidrograma.
+about=Versão para o QGIS do simulador Cheia do Pardinho (Programa MUDA – UNISC). Anime a água escoando pelo terreno até a foz e veja setas com a direção do escoamento. Clique num curso d'água para ver a área que escoa para ele e o caminho até a foz; suba o nível do rio e veja a mancha de cheia; mude a chuva, a umidade do solo e as práticas de conservação e veja o hidrograma na foz e no ponto escolhido. Funciona sem internet e usa só numpy e GDAL, que já vêm com o QGIS.
+version=1.1
 author=Júlio César Becker (UNISC)
 email=nao-informado@example.com
 tags=hidrologia,bacia,cheia,HAND,D8,curva-numero,pardinho

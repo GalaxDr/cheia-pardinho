@@ -9,11 +9,15 @@ Nao precisa de internet nem de bibliotecas extras.
 USAR
 1. Camadas: "Carregar rios, arroios e contorno da sub-bacia" traz a rede de drenagem calculada,
    o contorno e a foz.
-2. Seguir a agua: "Escolher ponto no mapa" e clique perto de um rio ou arroio.
+2. Direcao do escoamento: "Animar a agua escoando" solta gotas que seguem o terreno (D8) ate a foz,
+   devagar na encosta e mais rapido nos arroios e rios; as gotas se concentram na area visivel, entao
+   de zoom para ver os detalhes. "So nos rios principais" deixa so o fluxo dos rios. "Setas" mostra a
+   direcao de cada celula, com espacamento que muda com o zoom.
+3. Seguir a agua: "Escolher ponto no mapa" e clique perto de um rio ou arroio.
    Aparecem a area que escoa para o ponto (amarelo), o caminho ate a foz (vermelho),
    a area, a distancia e o tempo ate a foz, o uso do solo da area e quanto ela pesa no pico da foz.
-3. Nivel de cheia: arraste o controle (0 a 20 m acima do rio). A mancha muda na hora.
-4. Chuva e escoamento: chuva em 1 h, umidade do solo e praticas de conservacao.
+4. Nivel de cheia: arraste o controle (0 a 20 m acima do rio). A mancha muda na hora.
+5. Chuva e escoamento: chuva em 1 h, umidade do solo e praticas de conservacao.
    O hidrograma mostra a vazao na foz e no ponto escolhido; "Mostrar no mapa" pinta quanto cada lugar escoa.
 
 As camadas ficam no grupo "Hidrografia Pardinho" e podem ser salvas ou exportadas como qualquer camada.

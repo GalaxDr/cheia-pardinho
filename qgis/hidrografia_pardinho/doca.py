@@ -10,6 +10,7 @@ from qgis.core import (QgsProject, QgsRasterLayer, QgsVectorLayer, QgsFeature, Q
                        QgsLineSymbol, QgsMarkerSymbol, QgsLayerTreeGroup, QgsRectangle)
 from qgis.gui import QgsMapToolEmitPoint
 from . import nucleo as N
+from . import escoamento as E
 
 GRUPO = "Hidrografia Pardinho"
 NOMES = {"regioes_homogeneas": "Regiões homogêneas", "contorno_bacia": "Contorno da sub-bacia", "drenagem": "Rios e arroios",
@@ -69,11 +70,23 @@ class Doca(QDockWidget):
         self.ferramenta.canvasClicked.connect(self.clique)
         self._montar()
         self.timer = QTimer(self); self.timer.setSingleShot(True); self.timer.timeout.connect(self.atualizar_cheia)
+        self.gotas = None; self.lyr_setas = None
+        self.t_setas = QTimer(self); self.t_setas.setSingleShot(True); self.t_setas.timeout.connect(self._refazer_setas)
+        self.canvas.extentsChanged.connect(lambda: self.t_setas.start(400) if self.ck_setas.isChecked() else None)
         self.recalcular()
 
     # ---------------------------------------------------------------- interface
     def _montar(self):
         sc = QScrollArea(); sc.setWidgetResizable(True); w = QWidget(); v = QVBoxLayout(w); sc.setWidget(w); self.setWidget(sc)
+
+        g = QGroupBox("Direção do escoamento"); l = QVBoxLayout(g)
+        l.addWidget(self._hint("Cada gota segue para o vizinho mais baixo do terreno (D8): devagar na encosta, mais rápido nos arroios e nos rios, até a foz."))
+        self.ck_gotas = QCheckBox("Animar a água escoando (gotas)"); self.ck_gotas.toggled.connect(self.animar); l.addWidget(self.ck_gotas)
+        self.ck_sorio = QCheckBox("Só nos rios principais"); self.ck_sorio.toggled.connect(lambda on: self.gotas.so_rios(on) if self.gotas else None); l.addWidget(self.ck_sorio)
+        h = QHBoxLayout(); h.addWidget(QLabel("Quantidade")); self.sl_gotas = QSlider(Qt.Horizontal); self.sl_gotas.setRange(500, 12000); self.sl_gotas.setSingleStep(500); self.sl_gotas.setValue(4000)
+        self.sl_gotas.valueChanged.connect(lambda n: self.gotas.definir_n(n) if self.gotas else None); h.addWidget(self.sl_gotas); l.addLayout(h)
+        self.ck_setas = QCheckBox("Setas com a direção do escoamento (mudam com o zoom)"); self.ck_setas.toggled.connect(self.setas); l.addWidget(self.ck_setas)
+        v.addWidget(g)
 
         g = QGroupBox("Seguir a água"); l = QVBoxLayout(g)
         l.addWidget(self._hint("Clique perto de um arroio ou rio. O ponto se encaixa no curso d'água mais próximo; aparece a área que escoa para ele e o caminho da água até a foz."))
@@ -152,6 +165,31 @@ class Doca(QDockWidget):
             self.canvas.setExtent(tr.transformBoundingBox(ext)); self.canvas.refresh()
         except Exception:
             pass
+
+    # ---------------------------------------------------------------- direcao do escoamento
+    def animar(self, on):
+        if on:
+            if self.gotas is None:
+                self.gotas = E.Gotas(self.canvas, self.b, self.sl_gotas.value()); self.gotas.so_rios(self.ck_sorio.isChecked())
+            self.gotas.iniciar()
+        elif self.gotas is not None:
+            self.gotas.parar()
+
+    def setas(self, on):
+        if on: self._refazer_setas()
+        else: self._remover(self.lyr_setas); self.lyr_setas = None; self.canvas.refresh()
+
+    def _refazer_setas(self):
+        if not self.ck_setas.isChecked(): return
+        self._remover(self.lyr_setas); self.lyr_setas = self._add(E.camada_setas(self.b, self.canvas), "topo")
+
+    def encerrar(self):
+        self.bt_ponto.setChecked(False)
+        if self.gotas is not None:
+            self.gotas.parar()
+            try: self.canvas.extentsChanged.disconnect(self.gotas._novo_af)
+            except Exception: pass
+            self.canvas.scene().removeItem(self.gotas); self.gotas = None
 
     # ---------------------------------------------------------------- seguir a agua
     def ativar_ferramenta(self, on):
@@ -280,4 +318,4 @@ class Doca(QDockWidget):
             self.cam_esc = self._add(lyr, "fundo")
 
     def closeEvent(self, ev):
-        self.bt_ponto.setChecked(False); super().closeEvent(ev)
+        self.bt_ponto.setChecked(False); self.ck_gotas.setChecked(False); super().closeEvent(ev)
