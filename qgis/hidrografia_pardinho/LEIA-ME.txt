@@ -1,0 +1,24 @@
+HIDROGRAFIA PARDINHO - plugin do QGIS (3.16 ou mais novo)
+
+INSTALAR
+QGIS > Complementos > Gerenciar e instalar complementos > Instalar a partir de ZIP >
+escolha hidrografia_pardinho.zip > Instalar complemento.
+Aparece um botao verde na barra de ferramentas (e no menu Complementos > Hidrografia Pardinho).
+Nao precisa de internet nem de bibliotecas extras (so o nivel ao vivo usa a internet).
+
+USAR
+1. Camadas: "Carregar drenagem, contorno, regioes e pontos" traz as camadas de referencia.
+2. Seguir a agua: "Escolher ponto no mapa" e clique perto de um rio ou arroio.
+   Aparecem a area que escoa para o ponto (amarelo), o caminho ate a foz (vermelho),
+   a area, a distancia e o tempo ate a foz, o uso do solo da area e quanto ela pesa no pico da foz.
+3. Nivel de cheia: arraste o controle (0 a 20 m acima do rio). A mancha muda na hora.
+   "Usar o nivel atual da Defesa Civil" consulta Sinimbu e Santa Cruz do Sul e mostra a cheia
+   com a subida medida (nivel atual menos o menor dos ultimos 30 dias), interpolada ao longo do rio.
+4. Chuva e escoamento: chuva em 1 h, umidade do solo e praticas de conservacao.
+   O hidrograma mostra a vazao na foz e no ponto escolhido; "Mostrar no mapa" pinta quanto cada lugar escoa.
+
+As camadas ficam no grupo "Hidrografia Pardinho" e podem ser salvas ou exportadas como qualquer camada.
+Metodos (os mesmos do simulador Cheia do Pardinho): direcao de escoamento D8 sobre o MDE de 30 m,
+HAND para a cheia, tempo-area para o hidrograma (encosta 0,3 m/s, arroios 1,0 m/s, rios 1,5 m/s),
+SCS Curva-Numero com grupos hidrologicos de Sartori et al. (2005). Valores para comparar lugares e
+cenarios; para vazoes absolutas e preciso calibrar com medicoes.

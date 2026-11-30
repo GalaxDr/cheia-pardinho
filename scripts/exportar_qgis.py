@@ -118,8 +118,7 @@ tr = [{"nome": p["n"], "geometry": Point(xy(*p["xy"]))} for p in meta["pontos"].
 if tr: camadas["trechos_revitalizar"] = gpd.GeoDataFrame(tr, crs=CRS)
 foz = meta["fluxo"]["foz"]
 camadas["foz"] = gpd.GeoDataFrame([{"nome": "Foz", "geometry": Point(xy(foz % W + 0.5, foz // W + 0.5))}], crs=CRS)
-est = [("Sinimbu (Defesa Civil RS, posição aproximada)", -29.5361, -52.5233), ("Santa Cruz do Sul (Defesa Civil RS, posição aproximada)", -29.7178, -52.4258)]
-camadas["estacoes_defesa_civil"] = gpd.GeoDataFrame([{"nome": n} for n, _, _ in est], geometry=[Point(lo, la) for _, la, lo in est], crs="EPSG:4326").to_crs(CRS)
+# estacoes da Defesa Civil: ficam de fora (a posicao certa vem da API; o plugin mostra ao consultar)
 # regioes homogeneas suavizadas
 if REGZIP:
     with zipfile.ZipFile(REGZIP) as zf:

@@ -32,3 +32,8 @@ Por padrão o mapa mostra a cheia a partir do nível medido nas estações de Si
 ## Pluviômetros UNISC e CEMADEN
 
 `/api/pluviometros` junta os pluviômetros da UNISC (estacaobackend.unisc.br) e do CEMADEN (Mapa Interativo) que ficam perto da sub-bacia, com a chuva das últimas 24 h. São as mesmas fontes do projeto pluvio-audit; os endpoints não são documentados e podem mudar. A resposta fica em cache por 5 minutos e a página atualiza a cada 10 minutos. O mapa mostra só os que caem dentro da bacia: quadrado = UNISC, triângulo = CEMADEN.
+
+## QGIS
+
+- `qgis/hidrografia_pardinho/`: plugin do QGIS com a versão dinâmica (área de contribuição, caminho até a foz, nível de cheia, hidrograma, nível ao vivo da Defesa Civil). Para instalar, compacte a pasta em .zip e use Complementos > Instalar a partir de ZIP.
+- `scripts/exportar_qgis.py`: exporta GeoTIFF + GeoPackage com estilos.
